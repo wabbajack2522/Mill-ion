@@ -1,0 +1,16 @@
+{
+  "name": "Mill-ion: rare-answer Magic trivia",
+  "short_name": "Mill-ion",
+  "description": "Name Magic: The Gathering cards that fit each prompt. The more obscure the card, the more you mill.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#16112a",
+  "theme_color": "#16112a",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

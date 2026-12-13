@@ -1,0 +1,8 @@
+{
+  "appId": "com.million.mtgtrivia",
+  "appName": "Mill-ion",
+  "webDir": "www",
+  "backgroundColor": "#16112a",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never" }
+}
