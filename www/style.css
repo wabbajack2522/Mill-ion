@@ -1,8 +1,8 @@
-/* Clear pixel digits (fonts/millnum*.woff2, digits only): a rounded 2 that can't read as Z, a flat-topped 5
+/* Clear pixel digits (millnum*.woff2, digits only): a rounded 2 that can't read as Z, a flat-topped 5
    that can't read as S, and a slashed 0. Letters still come from Pixelify Sans / Press Start 2P. */
-@font-face{font-family:"MillNum";src:url(fonts/millnum.woff2) format("woff2");font-weight:100 600;unicode-range:U+0030-0039;font-display:block}
-@font-face{font-family:"MillNum";src:url(fonts/millnum-bold.woff2) format("woff2");font-weight:700 900;unicode-range:U+0030-0039;font-display:block}
-@font-face{font-family:"MillNumBig";src:url(fonts/millnum-big.woff2) format("woff2");unicode-range:U+0030-0039;font-display:block}
+@font-face{font-family:"MillNum";src:url(millnum.woff2) format("woff2");font-weight:100 600;unicode-range:U+0030-0039;font-display:block}
+@font-face{font-family:"MillNum";src:url(millnum-bold.woff2) format("woff2");font-weight:700 900;unicode-range:U+0030-0039;font-display:block}
+@font-face{font-family:"MillNumBig";src:url(millnum-big.woff2) format("woff2");unicode-range:U+0030-0039;font-display:block}
 :root{
   --bg:#16112a; --panel:#241b45; --edge:#0a0716; --line:#3d3170; --ink:#f3effc; --dim:#b2a8d4;
   --card:#efe6d2; --cardsh:#9b8d6f; --cardink:#1d1730; --bad:#ff6b7d; --good:#7ee2a8;

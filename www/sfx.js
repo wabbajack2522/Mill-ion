@@ -4,8 +4,8 @@ window.SFX = (() => {
 const AC = window.AudioContext || window.webkitAudioContext;
 let ctx = null, gain = null; const buffers = {};
 let on = true; try { on = localStorage.getItem("million:sound") !== "off"; } catch {}
-const FILES = { mill: "sounds/card_draw.wav", r2: "sounds/retro2.wav", r3: "sounds/retro3.wav", r4: "sounds/retro4.wav",
-                r5: "sounds/retro5.wav", r6: "sounds/retro6.wav", r7: "sounds/retro7.wav", r10: "sounds/retro10.wav" };
+const FILES = { mill: "card_draw.wav", r2: "retro2.wav", r3: "retro3.wav", r4: "retro4.wav",
+                r5: "retro5.wav", r6: "retro6.wav", r7: "retro7.wav", r10: "retro10.wav" };
 // Answer sounds: Retro2 = unanswered, Retro3 … Retro7 = Staple … Mythic, Retro10 = One in a Mill-ion.
 const ANSWER = ["r3", "r4", "r5", "r6", "r7", "r10"];
 const LEVEL = { r2: 1.8 };                               // Retro2 is recorded ~6 dB quieter
