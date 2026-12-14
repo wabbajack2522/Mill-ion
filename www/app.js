@@ -38,7 +38,7 @@ let lastCall = 0;
 async function sf(path, signal) {
   const wait = Math.max(0, lastCall + 100 - Date.now()); lastCall = Date.now() + wait;
   if (wait) await new Promise(r => setTimeout(r, wait));
-  const res = await fetch(API + path, { signal, headers: { Accept: "application/json" } });
+  const res = await fetch(API + path, { signal: signal || AbortSignal.timeout(8000), headers: { Accept: "application/json" } });
   const body = await res.json().catch(() => ({}));
   return { ok: res.ok, status: res.status, body };
 }
@@ -84,13 +84,15 @@ function start(daily) {
 
 async function loadPrompt() {
   const P = G.prompts[G.i];
-  G.cur = { P, pool: null, total: 0, timeLeft: SECONDS, busy: false, done: false };
+  G.cur = { P, pool: null, total: 0, timeLeft: SECONDS, busy: false, done: false, locked: false };
+  $("#btnSkip").disabled = false;
   $("#prog").innerHTML = G.prompts.map((_, k) => `<i class="${G.results[k]?.pts ? "hit" : k <= G.i ? "now" : ""}"></i>`).join("");
   FX.countTo($("#milled"), G.total);
   const pw = $(".promptwrap"); pw.classList.remove("enter"); void pw.offsetWidth; pw.classList.add("enter");
   $("#pnum").textContent = `Prompt ${G.i + 1} of ${ROUND}`;
   $("#promptText").textContent = P.t;
   $("#pool").textContent = "Shuffling the library…";
+  $("#guess").placeholder = hintsAllowed() ? "Type a card name…" : "Type the full card name — no hints!";
   $("#guess").value = ""; closeSuggest(); hideOffer(); setFeedback(""); $("#peek").hidden = true;
   $("#timebar").style.transform = "scaleX(1)"; $("#timebar").classList.remove("low");
   const cur = G.cur;
@@ -129,7 +131,7 @@ function peek(card, cap, kind = "miss") {
   f.className = "peek " + kind; f.hidden = false; f.style.animation = "none"; void f.offsetWidth; f.style.animation = "";
   FX.reveal($("#peekCv"), src, 420);
 }
-const preload = src => Promise.race([FX.load(src).catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
+const preload = src => Promise.race([FX.load(src).catch(() => {}), new Promise(r => setTimeout(r, 600))]);
 function penalize(msg) {
   setFeedback(msg, "bad");
   G.cur.timeLeft -= PENALTY; paintTimer();
@@ -142,7 +144,8 @@ $("#guessForm").addEventListener("submit", e => {
   const name = acSel >= 0 && items[acSel] ? items[acSel].textContent : $("#guess").value.trim();
   if (name) guess(name, acSel >= 0);
 });
-$("#btnSkip").onclick = () => { if (G?.cur && !G.cur.done) { stopTimer(); finishPrompt(null, "Passed."); } };
+// Pass is ignored while a guess is being checked or a correct card is being revealed.
+$("#btnSkip").onclick = () => { const c = G?.cur; if (c && !c.done && !c.busy && !c.locked) { stopTimer(); finishPrompt(null, "Passed."); } };
 
 /* ---------- spelling help ---------- */
 const norm = x => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
@@ -195,9 +198,10 @@ function offer(cards) {
 const hideOffer = () => { $("#dym").hidden = true; $("#dymList").innerHTML = ""; };
 
 async function accept(cur, hit) {
-  if (G?.cur !== cur || cur.done) return;
-  hideOffer(); stopTimer(); setFeedback(`${hit.name}!`, "good");
-  await preload(imgOf(hit)); // card art is ready the moment the reveal shows
+  if (G?.cur !== cur || cur.done || cur.locked) return;
+  cur.locked = true; $("#btnSkip").disabled = true;           // the answer is in — nothing can undo it now
+  hideOffer(); stopTimer(); closeSuggest(); setFeedback(`${hit.name}!`, "good");
+  await preload(imgOf(hit));  // give the art a brief head start; the reveal keeps loading it if slow
   if (G?.cur === cur) finishPrompt(hit);
 }
 
@@ -314,11 +318,26 @@ function finishPrompt(card, why = "") {
   $("#rTop").innerHTML = top.length ? top.map(c => `<li><a href="${esc(c.scryfall_uri)}" target="_blank" rel="noopener">${esc(c.name)}</a></li>`).join("") : "<li>Unavailable</li>";
   $("#btnNext").textContent = G.i + 1 < ROUND ? "Next prompt" : "See results";
   ["#rCard", "#rBadge"].forEach(sel => { const el = $(sel); el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; });
+  const showArt = () => { if (shown?.img) FX.reveal(cv, shown.img).then(ok => { if (!ok) { cv.hidden = true; $("#rNone").hidden = false; $("#rNone").textContent = shown.name; } }); };
+  if (!res.pts) { show("reveal", showArt); return; }
+  // Correct answer: mill cards off the top of the library until we reach it — deeper cuts dig deeper.
+  const rv = $("#reveal"), ptsHTML = $("#rPts").innerHTML;
+  rv.classList.add("milling"); $("#rPts").textContent = "Milling…";
   show("reveal", () => {
-    if (shown?.img) FX.reveal(cv, shown.img).then(ok => { if (!ok) { cv.hidden = true; $("#rNone").hidden = false; $("#rNone").textContent = shown.name; } });
-    if (res.pts) { FX.burst(Math.round(res.pts / 4), TIERS[res.tier].hex); FX.setDepth(G.total); }
+    showArt();                                                     // art loads behind the library
+    skipMill = FX.mill($("#rCard"), MILL_COUNT[res.tier], k => { $("#rPts").textContent = `Milling… ${k}`; }, originY => {
+      skipMill = null; rv.classList.remove("milling"); $("#rPts").innerHTML = ptsHTML;
+      ["#rCard", "#rBadge", "#rPts"].forEach(sel => { const el = $(sel); el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; });
+      // the answer flips up toward you, hinged on its edge in the deck
+      const rc = $("#rCard"); rc.style.transformOrigin = `50% ${originY ?? rc.clientHeight}px`;
+      rc.classList.remove("flipup"); void rc.offsetWidth; rc.classList.add("flipup");
+      FX.burst(Math.round(res.pts / 4), TIERS[res.tier].hex); FX.setDepth(G.total);
+    });
   });
 }
+const MILL_COUNT = [3, 6, 10, 16, 24, 32];   // cards milled per tier: Staple … One in a Mill-ion
+let skipMill = null;
+$("#reveal").addEventListener("click", () => skipMill?.());   // tap to skip ahead
 
 $("#btnNext").onclick = () => {
   G.i++;
@@ -360,10 +379,12 @@ $("#btnShare").onclick = async () => {
 /* ---------- autocomplete ---------- */
 function closeSuggest() { $("#suggest").classList.remove("open"); $("#suggest").innerHTML = ""; acSel = -1; acCtl?.abort(); clearTimeout(acTimer); }
 function paintSel() { [...$("#suggest").children].forEach((li, k) => li.setAttribute("aria-selected", k === acSel)); }
+// Prompts about a card's NAME would be given away by the suggestion list, so it's off for those.
+const hintsAllowed = () => !(G?.cur?.P && /\bname:/i.test(G.cur.P.q));
 $("#guess").addEventListener("input", () => {
   if (!$("#dym").hidden) { hideOffer(); $("#peek").hidden = true; setFeedback(""); }
   const q = $("#guess").value.trim(); clearTimeout(acTimer); acCtl?.abort(); acSel = -1;
-  if (q.length < 2) { $("#suggest").classList.remove("open"); return; }
+  if (q.length < 2 || !hintsAllowed()) { $("#suggest").classList.remove("open"); return; }
   acTimer = setTimeout(async () => {
     acCtl = new AbortController();
     try {
@@ -381,8 +402,9 @@ $("#guess").addEventListener("keydown", e => {
   else if (e.key === "ArrowUp") { e.preventDefault(); acSel = (acSel - 1 + n) % n; paintSel(); }
   else if (e.key === "Escape") closeSuggest();
 });
-$("#suggest").addEventListener("pointerdown", e => {
-  const li = e.target.closest("li"); if (!li) return; e.preventDefault();
+$("#suggest").addEventListener("pointerdown", e => e.preventDefault());   // keep the keyboard open
+$("#suggest").addEventListener("click", e => {
+  const li = e.target.closest("li"); if (!li) return;
   $("#guess").value = li.textContent; guess(li.textContent, true);
 });
 $("#guess").addEventListener("blur", () => setTimeout(() => $("#suggest").classList.remove("open"), 150));

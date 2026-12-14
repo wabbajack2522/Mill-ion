@@ -38,15 +38,15 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--t6);outline-off
 /* home */
 #home{justify-content:center;text-align:center;align-items:center}
 .pips{display:flex;gap:10px}
-.pips i{width:12px;height:12px;display:block;box-shadow:0 0 0 3px var(--edge);animation:bob 1.6s steps(2) infinite}
+.pips i{width:12px;height:12px;display:block;box-shadow:0 0 0 3px var(--edge);animation:bob 1.8s ease-in-out infinite}
 .pips i:nth-child(2){animation-delay:.2s}.pips i:nth-child(3){animation-delay:.4s}.pips i:nth-child(4){animation-delay:.6s}.pips i:nth-child(5){animation-delay:.8s}
-@keyframes bob{50%{transform:translateY(-4px)}}
+@keyframes bob{50%{transform:translateY(-5px)}}
 .w{background:var(--w)}.u{background:var(--u)}.b{background:var(--b)}.r{background:var(--r)}.g{background:var(--g)}
 .logo{font:clamp(30px,9.5vw,52px)/1.1 var(--arc);color:#fff;letter-spacing:.02em;
   text-shadow:4px 4px 0 var(--t6),8px 8px 0 var(--edge)}
 .logo span{color:var(--t4)}
 .tag{color:var(--dim);margin:0;max-width:30ch}
-.hero{width:224px;height:160px;margin:6px 0}
+.hero{width:280px;height:200px;margin:4px 0}
 .menu{display:flex;flex-direction:column;gap:14px;width:100%;max-width:340px}
 .stats{color:var(--dim);font-size:15px;display:flex;gap:22px;justify-content:center;flex-wrap:wrap}
 .stats b{display:block;color:var(--ink);font:16px/1.6 var(--arc)}
@@ -70,25 +70,25 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--t6);outline-off
 .milled small{color:var(--dim);font-size:13px}
 .timer{height:14px;background:#0e0a1d;margin:4px;position:relative;overflow:hidden}
 #timebar{position:absolute;inset:0;background:var(--t4);transform-origin:left;will-change:transform}
-#timebar.low{background:var(--bad);animation:blink .5s steps(2) infinite}
+#timebar.low{background:var(--bad);animation:blink .6s ease-in-out infinite}
 .timer::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 16px,#0e0a1d 16px 20px)}
 @keyframes blink{50%{opacity:.55}}
 .promptwrap{padding:18px 2px 4px}
-.promptwrap.enter .prompt{animation:typein .45s steps(9) both}
-@keyframes typein{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.promptwrap.enter .prompt{animation:typein .55s cubic-bezier(.4,0,.2,1) both}
+@keyframes typein{from{clip-path:inset(0 100% 0 0);transform:translateY(6px);opacity:.4}to{clip-path:inset(0 0 0 0);transform:none;opacity:1}}
 .pnum{margin:0;color:var(--dim);font-size:15px}
 .prompt{font-size:clamp(26px,7vw,36px);font-weight:700;margin:8px 0 6px;line-height:1.15}
 .pool{color:var(--dim);font-size:15px;margin:0}
 .guess{display:flex;gap:14px;padding:4px}
 .field{flex:1;position:relative}
 #guess{width:100%;height:54px;background:#0e0a1d;color:var(--ink);font:500 18px var(--pix);padding:0 14px}
-#guess.shake{animation:shake .32s steps(6);box-shadow:0 -4px 0 0 var(--bad),0 4px 0 0 var(--bad),-4px 0 0 0 var(--bad),4px 0 0 0 var(--bad)}
+#guess.shake{animation:shake .36s cubic-bezier(.36,.07,.19,.97);box-shadow:0 -4px 0 0 var(--bad),0 4px 0 0 var(--bad),-4px 0 0 0 var(--bad),4px 0 0 0 var(--bad)}
 @keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
 #btnGuess{height:54px;background:var(--card);color:var(--cardink);font:700 18px var(--pix);padding:0 16px;transition:transform 90ms}
 #btnGuess:active{transform:translateY(4px)}
 .suggest{list-style:none;margin:12px 0 0;padding:6px;position:absolute;left:0;right:0;top:100%;z-index:5;background:var(--panel);display:none}
-.suggest.open{display:block;animation:drop .16s steps(3)}
-@keyframes drop{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}
+.suggest.open{display:block;animation:drop .2s cubic-bezier(.2,.8,.2,1)}
+@keyframes drop{from{clip-path:inset(0 0 100% 0);transform:translateY(-6px)}to{clip-path:inset(0);transform:none}}
 .suggest li{padding:10px 12px;cursor:pointer}
 .suggest li[aria-selected=true],.suggest li:hover{background:var(--line)}
 .suggest li[aria-selected=true]::before{content:"▶ ";color:var(--t4)}
@@ -114,6 +114,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--t6);outline-off
 .rcard{width:min(250px,60vw);aspect-ratio:488/680;background:#0e0a1d;margin-top:8px;animation:rise .5s cubic-bezier(.2,1.3,.4,1) both}
 @keyframes rise{from{transform:translateY(40px) scale(.9);opacity:0}to{transform:none;opacity:1}}
 .rcard canvas{width:100%;height:100%;display:block}
+#btnSkip:disabled{opacity:.35;pointer-events:none}
 .none{height:100%;display:grid;place-items:center;padding:16px;color:var(--dim);font-size:20px}
 .badge{font:15px/1 var(--arc);padding:12px 16px;margin:8px 4px 4px;background:var(--panel);animation:stamp .4s .45s cubic-bezier(.3,1.6,.5,1) both}
 @keyframes stamp{from{transform:scale(2.2);opacity:0}to{transform:none;opacity:1}}
@@ -141,3 +142,13 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--t6);outline-off
 
 .credit{margin-top:22px;color:#8a80ad;font-size:13px;text-align:center}
 .credit a{color:inherit}
+
+/* the mill */
+#millCv{position:fixed;inset:0;width:100vw;height:100vh;z-index:40;pointer-events:none;image-rendering:pixelated}
+#reveal.milling #rCard{visibility:hidden;animation:none}
+#reveal.milling .rpts{animation:none}
+#reveal.milling .badge,#reveal.milling .rnote,#reveal.milling .obvious,#reveal.milling #btnNext{visibility:hidden}
+#reveal.milling .rpts{color:var(--t4);font-variant-numeric:tabular-nums}
+.rcard.flipup{animation:flipup .42s cubic-bezier(.25,1.25,.45,1) both}
+@keyframes flipup{from{transform:perspective(700px) rotateX(-89deg)}to{transform:perspective(700px) rotateX(0)}}
+.rpts{animation:pop .3s cubic-bezier(.3,1.5,.5,1)}
