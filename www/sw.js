@@ -2,7 +2,7 @@
 // Always tries the network first (bypassing the browser's 10-minute HTTP cache) so a new upload
 // shows up on the next launch; the cache is only the offline fallback.
 // Card data always comes live from Scryfall; card images are cached as you see them.
-const VERSION = 21;
+const VERSION = 22;
 const SHELL = "million-shell-v" + VERSION, IMG = "million-img-v1";
 const FILES = ["./", "index.html", "style.css", "app.js", "fx.js", "sfx.js", "prompts.js", "manifest.webmanifest",
   "millnum.woff2", "millnum-bold.woff2", "millnum-big.woff2",

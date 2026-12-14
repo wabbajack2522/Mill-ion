@@ -245,6 +245,14 @@ async function guess(name, picked = false) {
       else if (s.status !== 404) throw new Error("search failed");
     }
     cur.busy = false;
+    if (!hit && card.oracle_id) {
+      // Not a fit — but is it even a paper card? Arena/Alchemy-only cards never count; say so without a penalty.
+      cur.busy = true;
+      const paper = await sf(`/cards/search?unique=cards&q=${encodeURIComponent(`oracleid:${card.oracle_id} game:paper`)}`).catch(() => null);
+      cur.busy = false;
+      if (G?.cur !== cur || cur.done) return;
+      if (paper && paper.status === 404) { peek(card, "Arena only"); return setFeedback(`${card.name} is a digital-only (MTG Arena) card. Only cards printed on paper count. No time lost.`, "bad"); }
+    }
     if (!hit) { peek(card, "Doesn't fit"); return penalize(`${card.name} doesn't fit. −${PENALTY}s`); }
     accept(cur, hit);
   } catch {
