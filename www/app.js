@@ -1,5 +1,6 @@
 (() => {
 "use strict";
+const SFX = window.SFX || { on: false, play() {}, answer() {}, toggle() { return false; }, test() {} };
 
 /* ---------- config ---------- */
 const API = "https://api.scryfall.com";
@@ -35,10 +36,12 @@ const imgOf = c => c.image_uris?.normal || c.card_faces?.[0]?.image_uris?.normal
 
 /* ---------- Scryfall (polite: ~10 req/s max) ---------- */
 let lastCall = 0;
-async function sf(path, signal) {
+async function sf(path, signal, retried = false) {
   const wait = Math.max(0, lastCall + 100 - Date.now()); lastCall = Date.now() + wait;
   if (wait) await new Promise(r => setTimeout(r, wait));
   const res = await fetch(API + path, { signal: signal || AbortSignal.timeout(8000), headers: { Accept: "application/json" } });
+  // Scryfall asked us to slow down (or hiccuped): wait a moment and try once more
+  if ((res.status === 429 || res.status >= 500) && !retried) { await new Promise(r => setTimeout(r, 700)); return sf(path, signal, true); }
   const body = await res.json().catch(() => ({}));
   return { ok: res.ok, status: res.status, body };
 }
@@ -48,9 +51,13 @@ const searchPath = (q, extra = "") => `/cards/search?unique=cards&order=edhrec&d
 let G = null; // current game
 let timerId = null, acCtl = null, acTimer = null, acSel = -1;
 
+// Back button (Android, browsers): return to the home screen instead of leaving the game.
+let inApp = false;
 function show(id, after) {
+  if (id !== "home" && !inApp) { try { history.pushState({ mill: 1 }, ""); inApp = true; } catch {} }
+  else if (id === "home" && inApp) { inApp = false; try { history.back(); } catch {} }
   const cur = document.querySelector(".screen.active");
-  const swap = () => { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id)); window.scrollTo(0, 0); after?.(); };
+  const swap = () => { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id)); window.scrollTo(0, 0); if (id === "home") FX.hero($("#hero")); after?.(); };
   cur?.id === id ? swap() : FX.transition(swap);
 }
 document.addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (g) { if (g.dataset.go === "home") renderHome(); show(g.dataset.go); } });
@@ -65,8 +72,8 @@ function renderHome() {
 }
 $("#tierList").innerHTML = TIERS.map(t => `<div class="tier"><i style="background:${t.color}"></i>${t.name}<span>${t.pts} cards milled</span></div>`).join("");
 $("#btnHow").onclick = () => show("how");
-const paintSound = () => { $("#btnSound").textContent = SFX.on ? "Sound: on" : "Sound: off"; $("#btnSound").setAttribute("aria-pressed", SFX.on); };
-$("#btnSound").onclick = () => { SFX.toggle(); paintSound(); }; paintSound();
+const paintSound = () => { $("#btnSound").textContent = !window.SFX ? "Sound unavailable (sfx.js missing)" : SFX.on ? "Sound: on" : "Sound: off"; $("#btnSound").setAttribute("aria-pressed", SFX.on); };
+$("#btnSound").onclick = () => { if (SFX.toggle()) SFX.test(); paintSound(); }; paintSound();
 $("#btnDaily").onclick = () => {
   const daily = store.get("daily", {});
   if (daily.key === todayKey()) { G = daily.game; renderEnd(); return; }
@@ -91,7 +98,7 @@ async function loadPrompt() {
   $("#prog").innerHTML = G.prompts.map((_, k) => `<i class="${G.results[k]?.pts ? "hit" : k <= G.i ? "now" : ""}"></i>`).join("");
   FX.countTo($("#milled"), G.total);
   const pw = $(".promptwrap"); pw.classList.remove("enter"); void pw.offsetWidth; pw.classList.add("enter");
-  $("#pnum").textContent = `Prompt ${G.i + 1} of ${ROUND}`;
+  $("#pnum").textContent = `Question ${G.i + 1} of ${ROUND}`;
   $("#promptText").textContent = P.t;
   $("#pool").textContent = "Shuffling the library…";
   $("#guess").placeholder = hintsAllowed() ? "Type a card name…" : "Type the full card name — no hints!";
@@ -105,7 +112,7 @@ async function loadPrompt() {
     else if ((r.status === 400 || r.status === 404) && G.spare.length) { G.prompts[G.i] = G.spare.shift(); return loadPrompt(); } // bad/empty prompt: swap it
   } catch {}
   if (G?.cur !== cur) return;
-  $("#pool").textContent = cur.total ? `${cur.total.toLocaleString()} cards fit this prompt` : "Couldn't reach Scryfall — answers will still be checked.";
+  $("#pool").textContent = cur.total ? `${cur.total.toLocaleString()} cards fit this question` : "Couldn't reach Scryfall — answers will still be checked.";
   startTimer(); $("#guess").focus();
 }
 
@@ -214,6 +221,7 @@ async function guess(name, picked = false) {
   try {
     const n = await sf(`/cards/named?fuzzy=${encodeURIComponent(name)}`);
     if (G?.cur !== cur || cur.done) return;
+    if (!n.ok && n.status !== 404) throw new Error("scryfall " + n.status);   // not the player's fault: no penalty
     let card = n.ok ? n.body : null;
     // Not an exact name? Offer correctly spelled cards that fit instead of guessing for the player.
     if (!picked && !(card && isExact(name, card.name))) {
@@ -250,8 +258,13 @@ async function guess(name, picked = false) {
 let POP = null;
 fetch("data/popularity.json").then(r => r.ok ? r.json() : null).then(j => {
   POP = j;
-  if (j?.sources?.includes("topdeck"))     // TopDeck.gg's API terms require a visible credit + link
+  if (j?.sources?.includes("topdeck")) {   // TopDeck.gg's API terms require a visible credit + link
     $("#credit").insertAdjacentHTML("beforeend", ' Tournament data from <a href="https://topdeck.gg" target="_blank" rel="noopener">TopDeck.gg</a>.');
+    const fm = (j.formats || []).map(f => FORMAT_NAMES[f] || f);
+    $("#srcFormats").textContent = fm.length > 1 ? fm.slice(0, -1).join(", ") + " and " + fm[fm.length - 1] : fm[0] || "several formats";
+    $("#srcDate").textContent = j.updated ? new Date(j.updated + "T12:00:00").toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : "recently";
+    ["#srcTopdeck", "#credTopdeckT", "#credTopdeck"].forEach(s => { $(s).hidden = false; });
+  }
 }).catch(() => {});
 const FORMAT_NAMES = { standard: "Standard", pioneer: "Pioneer", modern: "Modern", legacy: "Legacy", vintage: "Vintage", pauper: "Pauper", premodern: "Premodern", historic: "Historic", timeless: "Timeless", cedh: "cEDH" };
 
@@ -319,8 +332,8 @@ function finishPrompt(card, why = "") {
   else { b.hidden = true; $("#rPts").textContent = why || "No card";
     $("#rNote").textContent = cur.pool?.[0] ? `0 cards milled. The obvious pick was ${cur.pool[0].name}.` : "0 cards milled."; }
   const top = (cur.pool || []).slice(0, 3);
-  $("#rTop").innerHTML = top.length ? top.map(c => `<li><a href="${esc(c.scryfall_uri)}" target="_blank" rel="noopener">${esc(c.name)}</a></li>`).join("") : "<li>Unavailable</li>";
-  $("#btnNext").textContent = G.i + 1 < ROUND ? "Next prompt" : "See results";
+  $("#rTop").innerHTML = top.length ? top.map(c => `<a href="${esc(c.scryfall_uri)}" target="_blank" rel="noopener">${esc(c.name)}</a>`).join(", ") : "Unavailable";
+  $("#btnNext").textContent = G.i + 1 < ROUND ? "Next question" : "See results";
   ["#rCard", "#rBadge"].forEach(sel => { const el = $(sel); el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; });
   const showArt = () => { if (shown?.img) FX.reveal(cv, shown.img).then(ok => { if (!ok) { cv.hidden = true; $("#rNone").hidden = false; $("#rNone").textContent = shown.name; } }); };
   if (!res.pts) { show("reveal", showArt); return; }
@@ -413,7 +426,13 @@ $("#suggest").addEventListener("click", e => {
 });
 $("#guess").addEventListener("blur", () => setTimeout(() => $("#suggest").classList.remove("open"), 150));
 
+addEventListener("popstate", () => {
+  if (!inApp) return; inApp = false;
+  skipMill?.(); stopTimer(); G = null; FX.setDepth(0); renderHome(); show("home");
+});
+
 /* ---------- boot ---------- */
 renderHome(); FX.hero($("#hero"));
+document.addEventListener("visibilitychange", () => { if (!document.hidden && $("#home").classList.contains("active")) FX.hero($("#hero")); });
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();

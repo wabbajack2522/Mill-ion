@@ -1,9 +1,14 @@
+/* Clear pixel digits (fonts/millnum*.woff2, digits only): a rounded 2 that can't read as Z, a flat-topped 5
+   that can't read as S, and a slashed 0. Letters still come from Pixelify Sans / Press Start 2P. */
+@font-face{font-family:"MillNum";src:url(fonts/millnum.woff2) format("woff2");font-weight:100 600;unicode-range:U+0030-0039;font-display:block}
+@font-face{font-family:"MillNum";src:url(fonts/millnum-bold.woff2) format("woff2");font-weight:700 900;unicode-range:U+0030-0039;font-display:block}
+@font-face{font-family:"MillNumBig";src:url(fonts/millnum-big.woff2) format("woff2");unicode-range:U+0030-0039;font-display:block}
 :root{
   --bg:#16112a; --panel:#241b45; --edge:#0a0716; --line:#3d3170; --ink:#f3effc; --dim:#b2a8d4;
   --card:#efe6d2; --cardsh:#9b8d6f; --cardink:#1d1730; --bad:#ff6b7d; --good:#7ee2a8;
   --w:#f8f1d8; --u:#4aa3e8; --b:#9a8fb0; --r:#ec5a3c; --g:#3fae6a;
   --t1:#a07a52; --t2:#c9ced4; --t3:#8fd0ff; --t4:#f2c94c; --t5:#ff7a3d; --t6:#c084ff;
-  --pix:"Pixelify Sans",ui-monospace,monospace; --arc:"Press Start 2P",ui-monospace,monospace;
+  --pix:"MillNum","Pixelify Sans",ui-monospace,monospace; --arc:"MillNumBig","Press Start 2P",ui-monospace,monospace;
   color-scheme:dark;
 }
 *{box-sizing:border-box;min-width:0}
@@ -111,7 +116,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--t6);outline-off
 
 /* reveal */
 #reveal{align-items:center;text-align:center}
-.rcard{width:min(250px,60vw);aspect-ratio:488/680;background:#0e0a1d;margin-top:8px;animation:rise .5s cubic-bezier(.2,1.3,.4,1) both}
+.rcard{width:min(250px,60vw,max(130px,calc((100vh - 480px) * .718)));width:min(250px,60vw,max(130px,calc((100dvh - 480px) * .718)));flex:none;aspect-ratio:488/680;background:#0e0a1d;margin-top:8px;animation:rise .5s cubic-bezier(.2,1.3,.4,1) both}
 @keyframes rise{from{transform:translateY(40px) scale(.9);opacity:0}to{transform:none;opacity:1}}
 .rcard canvas{width:100%;height:100%;display:block}
 #btnSkip:disabled{opacity:.35;pointer-events:none}
@@ -120,8 +125,9 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--t6);outline-off
 @keyframes stamp{from{transform:scale(2.2);opacity:0}to{transform:none;opacity:1}}
 .rpts{margin:0;font-size:19px}
 .rnote{margin:0;color:var(--dim);font-size:15px;max-width:36ch}
-.obvious{width:calc(100% - 8px);background:var(--panel);padding:10px 14px;text-align:left}
-.obvious p{margin:0 0 4px;color:var(--dim);font-size:14px}
+.obvious{width:calc(100% - 8px);background:var(--panel);padding:8px 14px;text-align:left;line-height:1.4}
+.obvious p{margin:0;color:var(--dim);font-size:14px;display:inline}
+.obvious span{font-size:15px;margin-left:6px}
 .obvious ul{margin:0;padding-left:18px}
 .obvious a{color:var(--ink)}
 #reveal .big{width:100%;max-width:340px;margin-top:auto}
@@ -152,3 +158,34 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--t6);outline-off
 .rcard.flipup{animation:flipup .42s cubic-bezier(.25,1.25,.45,1) both}
 @keyframes flipup{from{transform:perspective(700px) rotateX(-89deg)}to{transform:perspective(700px) rotateX(0)}}
 .rpts{animation:pop .3s cubic-bezier(.3,1.5,.5,1)}
+
+/* popularity sources + credits */
+.sources{background:var(--panel);padding:12px 16px;margin:4px;font-size:15px;box-shadow:0 -4px 0 0 var(--edge),0 4px 0 0 var(--edge),-4px 0 0 0 var(--edge),4px 0 0 0 var(--edge)}
+.sources h3{margin:0 0 6px;font-size:17px;color:var(--t4)}
+.sources p{margin:6px 0;color:var(--dim)}
+.sources ul{margin:6px 0;padding-left:18px;display:grid;gap:6px}
+.sources a,.creds a{color:var(--ink)}
+.links{display:flex;gap:22px;justify-content:center;flex-wrap:wrap}
+#credits h2{font:22px var(--arc)}
+.creds{margin:0;display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:10px 16px;background:var(--panel);padding:14px 16px;margin:4px;
+  box-shadow:0 -4px 0 0 var(--edge),0 4px 0 0 var(--edge),-4px 0 0 0 var(--edge),4px 0 0 0 var(--edge)}
+.creds dt{color:var(--dim);font-size:14px}
+.creds dd{margin:0}
+@media(max-width:420px){.creds{grid-template-columns:1fr;gap:2px}.creds dd{margin-bottom:8px}}
+.legal{color:var(--dim);font-size:13px;margin:0}
+#how .big,#credits .big{align-self:stretch;margin-top:8px}
+
+/* short screens: phones held sideways, small laptops */
+@media (orientation:landscape) and (max-height:540px){
+  #app{max-width:900px}
+  #home .hero{display:none}
+  .logo{font-size:34px}
+  .tag{max-width:none}
+  #home .menu{flex-direction:row;flex-wrap:wrap;justify-content:center;max-width:none}
+  #home .menu .big{flex:1 1 200px}
+  #reveal.active{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:24px;row-gap:8px;align-items:center;justify-items:start;text-align:left}
+  #reveal>*{grid-column:2}
+  #reveal .rcard{grid-column:1;grid-row:1 / span 7;width:calc((100vh - 70px) * .718);width:calc((100dvh - 70px) * .718);align-self:start}
+  #reveal .big{margin-top:4px}
+  .promptwrap{padding-top:6px}
+}

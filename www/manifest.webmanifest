@@ -1,7 +1,7 @@
 {
   "name": "Mill-ion: rare-answer Magic trivia",
   "short_name": "Mill-ion",
-  "description": "Name Magic: The Gathering cards that fit each prompt. The more obscure the card, the more you mill.",
+  "description": "Name Magic: The Gathering cards that fit each question. The more obscure your card, the more you mill. Card popularity comes from EDHREC Commander rankings and TopDeck.gg tournament decklists.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

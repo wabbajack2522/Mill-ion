@@ -141,7 +141,7 @@ async function reveal(cv, src, dur = 720) {
   const dpr = Math.min(2, devicePixelRatio || 1);
   cv.width = Math.round(cv.clientWidth * dpr) || 300; cv.height = Math.round(cv.width * 680 / 488);
   ctx.fillStyle = "#0e0a1d"; ctx.fillRect(0, 0, cv.width, cv.height);
-  ctx.fillStyle = "#b2a8d4"; ctx.textAlign = "center"; ctx.font = `${Math.round(cv.width / 14)}px "Pixelify Sans", monospace`;
+  ctx.fillStyle = "#b2a8d4"; ctx.textAlign = "center"; ctx.font = `${Math.round(cv.width / 14)}px "MillNum", "Pixelify Sans", monospace`;
   ctx.fillText("Summoning…", cv.width / 2, cv.height / 2);
   let img; try { img = await load(src); } catch { return false; }
   if (cv._t !== token) return true;
@@ -201,6 +201,7 @@ const bendAt = p => 7 * Math.sin(clamp(p / 0.2) * Math.PI / 2) * Math.exp(-Math.
 
 /* ---------- home hero: a library with cards being milled off the top ---------- */
 function hero(cv) {
+  if (cv._running) return; cv._running = true;               // one loop at a time; it sleeps while the home screen is hidden
   const HW = 112, HH = 80, c = cv.getContext("2d"); cv.width = HW; cv.height = HH;
   const BACK = cardBackSprite(24, 34), FACE = MANA.map(col => { const f = canvas(24, 34), x = f.getContext("2d");
     x.fillStyle = "#0c0805"; x.fillRect(1, 0, 22, 34); x.fillRect(0, 1, 24, 32); x.fillStyle = col; x.fillRect(1, 1, 22, 32);
@@ -210,7 +211,7 @@ function hero(cv) {
   const sparks = [];
   c.imageSmoothingEnabled = false;
   (function step(now) {
-    if (!cv.isConnected) return;
+    if (!cv.isConnected || !cv.offsetParent || document.hidden) { cv._running = false; return; }
     c.clearRect(0, 0, HW, HH);
     const sx = 44, sy = 34;                                               // top card position
     c.fillStyle = "rgba(0,0,0,.35)"; c.fillRect(sx - 3, sy + 42, 30, 2); c.fillRect(sx - 1, sy + 44, 26, 1);

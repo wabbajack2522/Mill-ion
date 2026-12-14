@@ -17,13 +17,21 @@ function init() {
     fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej))).then(buf => { buffers[k] = buf; }).catch(() => {});
 }
 // Browsers (iOS especially) only allow audio after a tap, so start it on the first one.
-function unlock() { init(); if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {}); }
+function unlock() {
+  // iPhone: play through the silent switch like a game, instead of being muted as a "ringer" sound
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+  init(); if (!ctx) return;
+  if (ctx.state !== "running") ctx.resume().catch(() => {});
+  // iOS only fully unlocks after a sound starts inside a tap, so start a silent one
+  try { const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0); } catch {}
+}
 ["pointerdown", "keydown", "touchend"].forEach(ev => addEventListener(ev, unlock, { passive: true }));
 
 return {
   // n = how many cards in a row so far: pitch creeps up as the mill speeds up
   play(name, n = 0, vol = 0.75) {
-    if (!on || !ctx || !buffers[name] || ctx.state !== "running") return;
+    if (!on || !ctx || !buffers[name]) return;
+    if (ctx.state !== "running") { ctx.resume().catch(() => {}); }
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = buffers[name];
     src.playbackRate.value = 0.94 + Math.min(0.22, n * 0.007) + (Math.random() - 0.5) * 0.08;
@@ -32,7 +40,8 @@ return {
   },
   // tier: -1 = unanswered, 0 … 5 = Staple … One in a Mill-ion. Always two quick hits.
   answer(tier) {
-    if (!on || !ctx || ctx.state !== "running") return;
+    if (!on || !ctx) return;
+    if (ctx.state !== "running") ctx.resume().catch(() => {});
     const name = tier < 0 ? "r2" : ANSWER[tier], buf = buffers[name]; if (!buf) return;
     const hits = [[0, 1], [0.11, 1]];
     const t0 = ctx.currentTime + 0.01;
@@ -45,5 +54,7 @@ return {
   },
   get on() { return on; },
   toggle() { on = !on; try { localStorage.setItem("million:sound", on ? "on" : "off"); } catch {} if (on) unlock(); return on; },
+  ready: () => !!(ctx && buffers.r3),
+  test() { unlock(); const go = () => this.answer(0); buffers.r3 ? go() : setTimeout(go, 400); },   // a blip so you can hear it's on
 };
 })();
