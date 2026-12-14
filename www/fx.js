@@ -248,7 +248,7 @@ function mill(cardEl, n, onCount, done) {
   const c = millCv.getContext("2d");
   const BELOW = 14, base = Math.round(oy + CH - 8), ansY = base - BELOW - 1;
   const tone = Array.from({ length: n + BELOW + 2 }, () => ["#e4d9bd", "#d6caa9", "#cbbd9b", "#ddd1b3"][Math.random() * 4 | 0]);
-  let above = n, milled = 0, next = performance.now() + 280, gap = 190, flying = [], puffs = [], sparks = [], endAt = 0, finished = false;
+  let above = n, milled = 0, next = performance.now() + 180, gap = 190, flying = [], puffs = [], sparks = [], endAt = 0, finished = false;
   const finish = () => { if (finished) return; finished = true; millCv.hidden = true; done((ansY - oy) * s); };
   const px = (x, y, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), 1, 1); };
   function edge(y, col, k) {                                            // one card seen side-on

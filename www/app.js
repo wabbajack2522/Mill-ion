@@ -65,6 +65,8 @@ function renderHome() {
 }
 $("#tierList").innerHTML = TIERS.map(t => `<div class="tier"><i style="background:${t.color}"></i>${t.name}<span>${t.pts} cards milled</span></div>`).join("");
 $("#btnHow").onclick = () => show("how");
+const paintSound = () => { $("#btnSound").textContent = SFX.on ? "Sound: on" : "Sound: off"; $("#btnSound").setAttribute("aria-pressed", SFX.on); };
+$("#btnSound").onclick = () => { SFX.toggle(); paintSound(); }; paintSound();
 $("#btnDaily").onclick = () => {
   const daily = store.get("daily", {});
   if (daily.key === todayKey()) { G = daily.game; renderEnd(); return; }
@@ -201,7 +203,8 @@ async function accept(cur, hit) {
   if (G?.cur !== cur || cur.done || cur.locked) return;
   cur.locked = true; $("#btnSkip").disabled = true;           // the answer is in — nothing can undo it now
   hideOffer(); stopTimer(); closeSuggest(); setFeedback(`${hit.name}!`, "good");
-  await preload(imgOf(hit));  // give the art a brief head start; the reveal keeps loading it if slow
+  SFX.answer(TIERS.indexOf(tierFor(obscurity(hit, cur))));     // the tier's sound, then a beat before the mill
+  await Promise.all([preload(imgOf(hit)), new Promise(r => setTimeout(r, 520))]);
   if (G?.cur === cur) finishPrompt(hit);
 }
 
@@ -296,6 +299,7 @@ function popularityLine(card) {
 
 function finishPrompt(card, why = "") {
   const cur = G.cur; if (cur.done) return; cur.done = true; closeSuggest();
+  if (!card) SFX.answer(-1);                                   // passed or out of time
   let res = { prompt: cur.P.t, card: null, tier: null, pts: 0 };
   if (card) {
     const t = tierFor(obscurity(card, cur));
@@ -325,7 +329,7 @@ function finishPrompt(card, why = "") {
   rv.classList.add("milling"); $("#rPts").textContent = "Milling…";
   show("reveal", () => {
     showArt();                                                     // art loads behind the library
-    skipMill = FX.mill($("#rCard"), MILL_COUNT[res.tier], k => { $("#rPts").textContent = `Milling… ${k}`; }, originY => {
+    skipMill = FX.mill($("#rCard"), MILL_COUNT[res.tier], k => { $("#rPts").textContent = `Milling… ${k}`; SFX.play("mill", k); }, originY => {
       skipMill = null; rv.classList.remove("milling"); $("#rPts").innerHTML = ptsHTML;
       ["#rCard", "#rBadge", "#rPts"].forEach(sel => { const el = $(sel); el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; });
       // the answer flips up toward you, hinged on its edge in the deck
