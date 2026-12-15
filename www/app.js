@@ -5,7 +5,7 @@ const SFX = window.SFX || { on: false, play() {}, answer() {}, toggle() { return
 /* ---------- config ---------- */
 const API = "https://api.scryfall.com";
 const BASE = "game:paper -is:funny -t:basic -t:token -t:emblem -layout:art_series";
-const ROUND = 7, SECONDS = 25, PENALTY = 3, MAX_RANK = 32000;
+const ROUND = 7, SECONDS = 30, PENALTY = 3, MAX_RANK = 32000;
 const LAUNCH = new Date(2026, 11, 12); // Daily #1
 const TIERS = [
   { name: "Staple",            pts: 10,  max: 0.03, color: "var(--t1)", hex: "#a07a52", emo: "🟫", note: "Everyone's first thought." },
@@ -15,7 +15,7 @@ const TIERS = [
   { name: "Mythic",            pts: 85,  max: 0.90, color: "var(--t5)", hex: "#ff7a3d", emo: "🟧", note: "Deep in the bulk box." },
   { name: "One in a Mill-ion", pts: 100, max: 2,    color: "var(--t6)", hex: "#c084ff", emo: "🟪", note: "Almost nobody plays this card." },
 ];
-const RANKS = [[0,"Draft Chaff"],[150,"Kitchen-Table Mage"],[300,"FNM Regular"],[420,"Grinder"],[520,"Pro Tour Hopeful"],[600,"Hall of Famer"],[670,"Planeswalker"]];
+const RANKS = [[0,"Draft Chaff"],[150,"Kitchen-Table Mage"],[300,"FNM Regular"],[420,"Store Champion"],[520,"Pro Tour Hopeful"],[600,"Hall of Famer"],[670,"Planeswalker"]];
 
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -35,15 +35,22 @@ const tierFor = p => TIERS.find(t => p < t.max);
 const imgOf = c => c.image_uris?.normal || c.card_faces?.[0]?.image_uris?.normal || "";
 
 /* ---------- Scryfall (polite: ~10 req/s max) ---------- */
-let lastCall = 0;
+// Scryfall's limits: /cards/search and /cards/named allow 2 requests a second, everything else 10.
+// A 429 locks us out for 30 s, so stay safely under: 520 ms between heavy calls, 110 ms otherwise.
+// Answers are cached for the session so repeated lookups never hit the API twice.
+const lastCall = { heavy: 0, light: 0 }, cache = new Map();
 async function sf(path, signal, retried = false) {
-  const wait = Math.max(0, lastCall + 100 - Date.now()); lastCall = Date.now() + wait;
+  if (cache.has(path)) return cache.get(path);
+  const lane = /^\/cards\/(search|named|random|collection)/.test(path) ? "heavy" : "light", gap = lane === "heavy" ? 520 : 110;
+  const wait = Math.max(0, lastCall[lane] + gap - Date.now()); lastCall[lane] = Date.now() + wait;
   if (wait) await new Promise(r => setTimeout(r, wait));
   const res = await fetch(API + path, { signal: signal || AbortSignal.timeout(8000), headers: { Accept: "application/json" } });
-  // Scryfall asked us to slow down (or hiccuped): wait a moment and try once more
-  if ((res.status === 429 || res.status >= 500) && !retried) { await new Promise(r => setTimeout(r, 700)); return sf(path, signal, true); }
+  // a server hiccup: wait a moment and try once more (never retry a 429 — that only extends the lockout)
+  if (res.status >= 500 && !retried) { await new Promise(r => setTimeout(r, 900)); return sf(path, signal, true); }
   const body = await res.json().catch(() => ({}));
-  return { ok: res.ok, status: res.status, body };
+  const out = { ok: res.ok, status: res.status, body };
+  if (res.ok || res.status === 404) cache.set(path, out);
+  return out;
 }
 const searchPath = (q, extra = "") => `/cards/search?unique=cards&order=edhrec&dir=asc&q=${encodeURIComponent(`(${q}) ${BASE} ${extra}`.trim())}`;
 
@@ -84,10 +91,38 @@ $("#btnAgain").onclick = () => start(false);
 $("#btnQuit").onclick = () => { stopTimer(); G = null; FX.setDepth(0); renderHome(); show("home"); };
 
 /* ---------- game flow ---------- */
+// Daily Dig: every player gets the same 7 questions, and the days work through one shuffled order of ALL
+// questions, so nothing repeats until every question has been used (456 questions → 65 days).
+// Order questions by a hash of their own text, so adding a new question only slots it in:
+// every other question keeps its place in the schedule.
+function hashOf(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h ^ h >>> 15) >>> 0; }
+function stableOrder(seed) { return PROMPTS.map(p => [hashOf(seed + "|" + p.t), p]).sort((a, b) => a[0] - b[0]).map(x => x[1]); }
+function cycleOrder(c, perCycle) {
+  const order = stableOrder("mill-ion-daily-cycle-" + c);
+  if (c === 0) return order;
+  // questions from the last month of the previous cycle go to the back, so a question never returns within weeks
+  const prev = cycleOrder(c - 1, perCycle), late = Math.min(30, Math.floor(perCycle / 2));
+  const recent = new Set(prev.slice((perCycle - late) * ROUND, perCycle * ROUND));
+  return order.filter(p => !recent.has(p)).concat(order.filter(p => recent.has(p)));
+}
+function dailyDeck(day) {
+  const perCycle = Math.floor(PROMPTS.length / ROUND), d = Math.max(0, day - 1);
+  const order = cycleOrder(Math.floor(d / perCycle), perCycle), at = (d % perCycle) * ROUND;
+  return order.slice(at, at + ROUND).concat(order.slice(perCycle * ROUND), order.slice(at + ROUND, perCycle * ROUND));
+}
+// Endless Dig: random, but questions you've seen recently go to the back of the deck.
+function endlessDeck() {
+  const seen = new Set(store.get("seen", [])), deck = pick(0, Math.random);
+  return deck.filter(p => !seen.has(p.t)).concat(deck.filter(p => seen.has(p.t)));
+}
+function remember(prompts) {
+  const seen = store.get("seen", []).filter(t => !prompts.some(p => p.t === t)).concat(prompts.map(p => p.t));
+  store.set("seen", seen.slice(-Math.max(ROUND, PROMPTS.length - 4 * ROUND)));
+}
 function start(daily) {
-  const rand = daily ? rng("million-" + todayKey()) : Math.random;
-  const deck = pick(ROUND, rand);
+  const deck = daily ? dailyDeck(dayNumber()) : endlessDeck();
   G = { daily, day: dayNumber(), prompts: deck.slice(0, ROUND), spare: deck.slice(ROUND), i: 0, total: 0, results: [], used: new Set() };
+  remember(G.prompts);
   FX.setDepth(0); show("game"); loadPrompt();
 }
 
@@ -141,8 +176,10 @@ function peek(card, cap, kind = "miss") {
   FX.reveal($("#peekCv"), src, 420);
 }
 const preload = src => Promise.race([FX.load(src).catch(() => {}), new Promise(r => setTimeout(r, 600))]);
+// A rejected answer clears the box so the next guess starts fresh (the feedback line says what was wrong).
+function clearGuess() { $("#guess").value = ""; closeSuggest(); acSel = -1; }
 function penalize(msg) {
-  setFeedback(msg, "bad");
+  setFeedback(msg, "bad"); clearGuess();
   G.cur.timeLeft -= PENALTY; paintTimer();
   const g = $("#guess"); g.classList.remove("shake"); void g.offsetWidth; g.classList.add("shake");
 }
@@ -215,10 +252,31 @@ async function accept(cur, hit) {
   if (G?.cur === cur) finishPrompt(hit);
 }
 
+// A guess typed while another is still being checked waits its turn instead of being dropped.
 async function guess(name, picked = false) {
-  const cur = G.cur; if (cur.busy || cur.done) return;
-  cur.busy = true; closeSuggest(); hideOffer(); $("#peek").hidden = true; setFeedback("Checking the Oracle…");
+  const cur = G?.cur; if (!cur || cur.done) return;
+  if (cur.busy) { cur.pending = [name, picked]; setFeedback("Checking the Oracle…"); return; }
+  await checkGuess(cur, name, picked);
+  if (cur.pending && !cur.done && G?.cur === cur && !cur.busy) { const [n, p] = cur.pending; cur.pending = null; guess(n, p); }
+}
+
+async function checkGuess(cur, name, picked) {
+  cur.busy = true; cur.pending = null; closeSuggest(); hideOffer(); $("#peek").hidden = true; setFeedback("Checking the Oracle…");
   try {
+    // Fast path for a correctly spelled answer: it's among the most-played answers already loaded (no request),
+    // or one exact-name search confirms it fits (one request). Typos and misses take the slower path below.
+    let hit = cur.pool?.find(c => isExact(name, c.name));
+    if (!hit) {
+      const s = await sf(searchPath(cur.P.q, `!"${name.replace(/"/g, "")}"`));
+      if (G?.cur !== cur || cur.done) return;
+      if (s.ok && s.body.data?.length) hit = s.body.data.find(c => isExact(name, c.name)) || s.body.data[0];
+      else if (s.status !== 404) throw new Error("scryfall " + s.status);
+    }
+    if (hit) {
+      cur.busy = false;
+      if (G.used.has(hit.oracle_id || hit.name)) { peek(hit, "Already played"); return penalize(`You already played ${hit.name} this dig.`); }
+      return accept(cur, hit);
+    }
     const n = await sf(`/cards/named?fuzzy=${encodeURIComponent(name)}`);
     if (G?.cur !== cur || cur.done) return;
     if (!n.ok && n.status !== 404) throw new Error("scryfall " + n.status);   // not the player's fault: no penalty
@@ -236,7 +294,7 @@ async function guess(name, picked = false) {
     }
     if (!card) { cur.busy = false; return penalize(`No card called “${name}”.`); }
     if (G.used.has(card.oracle_id || card.name)) { cur.busy = false; peek(card, "Already played"); return penalize(`You already played ${card.name} this dig.`); }
-    let hit = cur.pool?.find(c => c.oracle_id && c.oracle_id === card.oracle_id);
+    hit = cur.pool?.find(c => c.oracle_id && c.oracle_id === card.oracle_id);
     if (!hit) {
       const id = card.oracle_id ? `oracleid:${card.oracle_id}` : `!"${card.name}"`;
       const s = await sf(searchPath(cur.P.q, id));
@@ -251,7 +309,7 @@ async function guess(name, picked = false) {
       const paper = await sf(`/cards/search?unique=cards&q=${encodeURIComponent(`oracleid:${card.oracle_id} game:paper`)}`).catch(() => null);
       cur.busy = false;
       if (G?.cur !== cur || cur.done) return;
-      if (paper && paper.status === 404) { peek(card, "Arena only"); return setFeedback(`${card.name} is a digital-only (MTG Arena) card. Only cards printed on paper count. No time lost.`, "bad"); }
+      if (paper && paper.status === 404) { peek(card, "Arena only"); clearGuess(); return setFeedback(`${card.name} is a digital-only (MTG Arena) card. Only cards printed on paper count. No time lost.`, "bad"); }
     }
     if (!hit) { peek(card, "Doesn't fit"); return penalize(`${card.name} doesn't fit. −${PENALTY}s`); }
     accept(cur, hit);
@@ -380,14 +438,45 @@ $("#btnNext").onclick = () => {
   G = game; renderEnd();
 };
 
+/* ---------- end of game: your seven answers, held as a fanned hand ---------- */
+const HAND_HINT = "Tap a card to see its question";
+function dealHand() {
+  const hand = $("#eHand"), n = G.results.length, mid = (n - 1) / 2;
+  hand.innerHTML = G.results.map((r, k) => {
+    const t = r.tier != null ? TIERS[r.tier] : null;
+    const face = r.card?.img
+      ? `<img src="${esc(r.card.img)}" alt="" draggable="false" decoding="async">`
+      : `<span class="hback"><i>?</i><small>${r.card ? esc(r.card.name) : "Passed"}</small></span>`;
+    const label = `Question ${k + 1}: ${r.card ? r.card.name : "passed"}, ${r.pts} points`;
+    return `<button class="hcard${r.card ? "" : " miss"}" data-k="${k}" style="--o:${k - mid};--d:${k};z-index:${k + 1}" aria-label="${esc(label)}"><span class="hface">${face}<b class="hpts" style="background:${t ? t.color : "var(--line)"}">${r.pts}</b></span></button>`;
+  }).join("");
+  // a card image that fails to load turns face-down, with its name on the back
+  hand.querySelectorAll("img").forEach(img => img.addEventListener("error", () => {
+    const k = +img.closest(".hcard").dataset.k;
+    img.outerHTML = `<span class="hback"><i>?</i><small>${esc(G.results[k].card.name)}</small></span>`;
+  }, { once: true }));
+  $("#eCap").textContent = HAND_HINT;
+  // each card snaps into the hand with the card-draw sound
+  dealHand.timers?.forEach(clearTimeout);
+  dealHand.timers = G.results.map((_, k) => setTimeout(() => SFX.play("mill", k), 350 + k * 90));
+}
+function pickCard(k) {
+  const cards = [...$("#eHand").children], on = cards[k]?.classList.contains("on");
+  cards.forEach(c => c.classList.remove("on"));
+  if (on || k == null) { $("#eCap").textContent = HAND_HINT; return; }
+  cards[k].classList.add("on");
+  const r = G.results[k], t = r.tier != null ? TIERS[r.tier] : null;
+  $("#eCap").innerHTML = `<span>Q${k + 1} · ${esc(r.prompt)}</span>` + (r.card
+    ? `<a href="${esc(r.card.url || "#")}" target="_blank" rel="noopener">${esc(r.card.name)}</a> <b style="color:${t.color}">${esc(t.name)} +${r.pts}</b>`
+    : `<b>Passed · 0</b>`);
+}
+$("#eHand").addEventListener("click", e => { const c = e.target.closest(".hcard"); if (c) pickCard(+c.dataset.k); });
+
 function renderEnd() {
   $("#eTitle").textContent = G.daily ? `Daily Dig #${G.day}` : "Endless Dig";
   $("#eTotal").textContent = 0;
   $("#eRank").textContent = [...RANKS].reverse().find(([min]) => G.total >= min)[1];
-  $("#eList").innerHTML = G.results.map(r => {
-    const t = r.tier != null ? TIERS[r.tier] : null;
-    return `<li style="animation-delay:${0.25 + G.results.indexOf(r) * 0.07}s"><i style="background:${t ? t.color : "var(--line)"}"></i><span>${r.card ? esc(r.card.name) : "—"}<em>${esc(r.prompt)}</em></span><b>${r.pts}</b></li>`;
-  }).join("");
+  dealHand();
   $("#shareMsg").textContent = "";
   show("end", () => { FX.setDepth(G.total); FX.countTo($("#eTotal"), G.total, 1100); });
 }

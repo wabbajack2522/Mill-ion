@@ -16,7 +16,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;700&family=Press+Start+2P&display=swap" rel="stylesheet">
 <link rel="preload" href="millnum.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="millnum-big.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=32">
 </head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
@@ -43,7 +43,7 @@
     <h2>How to play</h2>
     <ol class="rules">
       <li>Each dig has <b>7 questions</b>, like “A creature with flying that costs exactly 3 mana”.</li>
-      <li>You get <b>25 seconds</b> to name any real Magic card that fits. Every card ever printed on paper counts. Digital-only cards from MTG Arena (Alchemy) don't.</li>
+      <li>You get <b>30 seconds</b> to name any real Magic card that fits. Every card ever printed on paper counts. Digital-only cards from MTG Arena (Alchemy) don't.</li>
       <li>Obvious staples mill only a few cards. Obscure picks mill far more. See below for where popularity comes from.</li>
       <li>A card that doesn't fit costs you <b>3 seconds</b>. You can keep guessing until time runs out.</li>
       <li>The Daily Dig is the same for everyone. Endless Dig deals fresh questions every time.</li>
@@ -130,7 +130,8 @@
     <p class="pnum" id="eTitle">Daily Dig</p>
     <h2 class="total"><span id="eTotal">0</span><small>cards milled</small></h2>
     <p class="rank" id="eRank"></p>
-    <ul class="summary" id="eList"></ul>
+    <div class="hand" id="eHand" role="group" aria-label="Your hand: one card per question"></div>
+    <p class="handcap" id="eCap"></p>
     <div class="menu">
       <button class="big" id="btnShare">Share result</button>
       <button class="big ghost" id="btnAgain">Endless Dig</button>
@@ -141,9 +142,9 @@
 
   <footer class="credit" id="credit">Card data and images from <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>. Popularity from EDHREC. Unofficial fan content permitted under the Wizards of the Coast Fan Content Policy. Not approved/endorsed by Wizards.</footer>
 </div>
-<script src="prompts.js?v=22"></script>
-<script src="sfx.js?v=22"></script>
-<script src="fx.js?v=22"></script>
-<script src="app.js?v=22"></script>
+<script src="prompts.js?v=32"></script>
+<script src="sfx.js?v=32"></script>
+<script src="fx.js?v=32"></script>
+<script src="app.js?v=32"></script>
 </body>
 </html>
